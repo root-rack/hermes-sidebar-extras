@@ -1,0 +1,5 @@
+name: hermes-sidebar-extras
+version: 1.0.0
+author: root-rack
+requires_hermes: ">=1.1.1"
+description: "Prompt cache state, time left, hit rate, context size and cost on each session; projects with sessions first, optionally quieter empty projects. No LLM calls."
