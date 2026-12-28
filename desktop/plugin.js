@@ -2,8 +2,9 @@
 // Projects with chats sort to the top. Each chat shows a line above its title: prompt cache icon
 // (flame if live, snowflake if cold), cache time left, cache hit %, context size, cost so far.
 // A chat that trips an alert gets a yellow or red left edge bar, and that reading the same colour.
-// Cost is the chat list's figure; for a chat that compression moved to a new session, the server
-// reports only the first segment's.
+// Cost is the chat list's figure, which excludes background calls (compression, titles, etc.).
+// With compression.in_place false, compression moves a chat to a new session and the server
+// reports only the first segment's cost.
 // Relies on internal class names; if an app update renames them, rows simply return.
 import { atom, host, Input, ToggleRow, useValue } from '@hermes/plugin-sdk'
 import { jsx } from 'react/jsx-runtime'
@@ -31,7 +32,7 @@ const SETTINGS = [
   ['cacheTimer', 'Cache timer', 'Time left before a live prompt cache goes cold.'],
   ['cacheHit', 'Cache hit rate', "Share of each session's prompt tokens read from cache."],
   ['contextSize', 'Context size', 'Tokens in each session\'s context, when known.'],
-  ['cost', 'Cost so far', "Each session's estimated or billed cost. Compressed sessions may show less than they spent."],
+  ['cost', 'Cost so far', "Each session's estimated or billed cost. Excludes background calls. With compression.in_place off, stops at the first compression."],
   ['health', 'Health bar', 'Yellow or red left edge on a session that trips an alert below, with that reading in the same colour.'],
   ['alertTime', 'Alert on cache time left', 'Bar when under, in minutes.', { timeWarn: 10, timeCrit: 5 }],
   ['alertHit', 'Alert on cache hit rate', 'Bar when under, in %, on a live cache.', { hitWarn: 70, hitCrit: 50 }],

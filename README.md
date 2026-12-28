@@ -18,7 +18,7 @@ Archived chats get no line and no edge bar.
 
 Each feature can be switched on or off on the plugin's settings page, where alert limits can also be changed. The alerts for hit rate and cost start off.
 
-A reading appears only when Hermes reports it. A compressed session may show less cost than it spent.
+A reading appears only when Hermes reports it. Cost can read slightly low because background calls, such as compression and titles, are not included. With `compression.in_place: false`, a compressed session shows only the cost up to its first compression.
 
 ## Requirements
 
