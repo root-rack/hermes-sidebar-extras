@@ -6,7 +6,7 @@ A plugin for Hermes Desktop that adds prompt cache state, context size and cost 
 
 Tested with Hermes Desktop v1.1.1.
 
-## What it does
+## Features
 
 - A line above each session title: prompt cache state (live or cold), cache time left, cache hit rate, context size and cost so far.
 - A yellow or red left edge bar on a session that trips an alert (cache time, hit rate, context size, cost, cold cache), with that reading in the same colour.
