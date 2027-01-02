@@ -336,13 +336,14 @@ export default {
         if (errors?.length) {
           throw new Error(errors[0].error) // an unreadable store answers with an empty list
         }
+        for (const c of chats.values()) if (c.profile === profile) c.gone = true // until listed below
         // The socket's home is part of `rev`: chats it could not find are asked again if it moves.
         const home = host.state?.gatewayProfile?.get()
         for (const s of sessions) {
           const rev = [home, s.message_count, s.last_active, s.model, s.prompt_cache_clock].join('|')
           const cost = s.actual_cost_usd ?? s.estimated_cost_usd
           for (const id of [s.id, s._lineage_root_id].filter(Boolean)) {
-            Object.assign(chat(id), { rev, cost })
+            Object.assign(chat(id), { rev, cost, gone: false })
           }
         }
         listed.add(profile)
@@ -357,8 +358,8 @@ export default {
     // closed, so its end is not kept: it shows once asked again.
     const save = () => {
       const keep = {}
-      for (const [id, { profile, rev, asked, until, live, hit, ctx: tokens, max }] of chats) {
-        if (asked && (rev || (profile && !listed.has(profile)))) {
+      for (const [id, { profile, rev, gone, asked, until, live, hit, ctx: tokens, max }] of chats) {
+        if (asked && !gone && (rev || (profile && !listed.has(profile)))) {
           keep[id] = { profile, asked, until: live ? undefined : until, live, hit, ctx: tokens, max }
         }
       }
@@ -423,8 +424,11 @@ export default {
       owners.forEach(([profile, id]) => Object.assign(chat(id), { seen: chat(id).rev ?? null, profile }))
       const due = ({ profile, rev, asked, asking, live, missing }) =>
         !(asking && asking.rev === rev) && (live || (rev ? asked !== rev || failed.includes(profile) : !missing))
-      if (wantsStats(prefs.get())) {
+      if (wantsStats(prefs.get()) && !document.hidden) {
         await Promise.all([...new Set(owners.map(([, id]) => id))].filter(id => due(chat(id))).map(fetchStats))
+      }
+      if (disposed) {
+        return
       }
       save()
       if (again) {
