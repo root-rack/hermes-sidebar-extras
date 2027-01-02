@@ -410,7 +410,8 @@ test('line: only the tripped reading is coloured, a tick writes only the countdo
 
 test('upgrade: fields no longer used are dropped and each chat is asked once for its window size', async () => {
   const first = boot(); await first.ready()
-  const chats = Object.fromEntries(Object.entries(first.store.chats).map(([id, { ctx, max, ...c }]) => [id, { ...c, unused: 3 }]))
+  const chats = structuredClone(first.store.chats)
+  Object.values(chats).forEach(c => { delete c.ctx; delete c.max; c.unused = 3 })
   chats.gone = { unused: 1 }
   const w = boot({ store: { chats } }); await w.ready()
   assert.deepEqual(w.take(), ['list:default', 'stats:live', 'stats:cold', 'stats:none'])
@@ -761,4 +762,41 @@ test('settings: alerts nest under the health bar', async () => {
   const alerts = () => w.page.render().props.children.find(c => c?.key === 'alerts')
   assert.ok(alerts().props.children.some(c => c?.key === 'alertCold'))
   await w.toggle({ health: false }); assert.ok(!alerts())
+})
+
+
+test('disposed while stats are in flight: no write, no timer, no request', async () => {
+  const w = boot(); await w.ready(); w.quiet = true; await w.advance(60_000)
+  w.sessions[1].message_count++; w.stats.cold = w.stats.live
+  const list = holdRequests(w)
+  w.emit(); await w.advance(31_000)
+  w.emit(); await w.advance(0) // reported during the refresh
+  let go; w.holdStats = new Promise(r => { go = r }); await list(); w.take()
+  let writes = 0
+  w.store = new Proxy(w.store, { set: (o, k, v) => { writes++; o[k] = v; return true } })
+  w.disposers.forEach(f => f()); w.holdStats = null; go(); await w.ready()
+  const timers = w.timers.size
+  await w.advance(60_000)
+  assert.deepEqual([writes, timers, w.take()], [0, 0, []])
+})
+
+test('hidden while the list is pending: no stats until the window returns', async () => {
+  const w = boot(); w.quiet = true
+  const release = holdRequests(w); await w.ready()
+  w.hidden = true; await release()
+  assert.deepEqual(w.take(), ['list:default'])
+  w.hidden = false; w.document.dispatchEvent(new w.Event('visibilitychange')); await w.ready()
+  assert.deepEqual(w.take(), ['list:default', 'stats:live', 'stats:cold', 'stats:none'])
+})
+
+test('a chat gone from the list drops out of storage, and a row still showing it keeps its reading unasked', async () => {
+  const w = boot(); await w.ready(); w.take()
+  const [cold] = w.sessions.splice(1, 1)
+  await w.advance(60_000)
+  assert.deepEqual(Object.keys(w.store.chats), ['live', 'none'])
+  assert.deepEqual(w.take(), ['list:default', 'stats:live', 'list:default', 'stats:live'])
+  assert.equal(readLine(item(w, 'cold'))[0], 'cold')
+  w.sessions.push(cold); await w.advance(30_000)
+  assert.deepEqual(Object.keys(w.store.chats), ['live', 'cold', 'none'])
+  assert.deepEqual(w.take(), ['list:default', 'stats:live'])
 })
